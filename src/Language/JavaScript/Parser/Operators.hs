@@ -39,6 +39,8 @@ module Language.JavaScript.Parser.Operators
   , listToCommaList
   , listToAnnotCommaList
   , parseAnnotCommaList
+  , sepByAnnot
+  , sepByAnnot1
   , parseAnnotCommaListTrailing
   , parseAnnotCommaListDropTrailing
   , listToCommaTrailingList
@@ -200,6 +202,20 @@ listToAnnotCommaList first rest = go (JSLOne first) rest
     go acc [] = acc
     go acc ((commaA, y):ys) = go (JSLCons acc commaA y) ys
 
+-- | Parse a comma-separated list of one or more items, keeping each comma's
+-- annotation (so comments and whitespace before a comma re-render before
+-- it). Backtracks exactly like 'sepBy1': whitespace before a comma that is
+-- not followed by an item is left unconsumed.
+sepByAnnot1 :: JSParser a -> JSParser (JSCommaList a)
+sepByAnnot1 item = do
+  first <- item
+  rest <- FP.many ((,) <$> (whitespace *> parseCharAnnot ',' <* whitespace) <*> item)
+  pure (listToAnnotCommaList first rest)
+
+-- | 'sepByAnnot1', or 'JSLNil' for an empty list (like 'sepBy').
+sepByAnnot :: JSParser a -> JSParser (JSCommaList a)
+sepByAnnot item = sepByAnnot1 item FP.<|> pure JSLNil
+
 -- | Parse comma-separated list with tracked comma positions.
 parseAnnotCommaList :: JSParser a -> JSParser (JSCommaList a)
 parseAnnotCommaList item = do
@@ -312,9 +328,12 @@ normalCharSkip :: Char -> JSParser ()
 normalCharSkip quote =
   () <$ FP.satisfy (\c -> c /= quote && c /= '\\' && c /= '\n' && c /= '\r')
 
--- | Skip an escape sequence in a string literal.
+-- | Skip an escape sequence in a string literal. A CRLF line continuation
+-- (@\\@ followed by CR LF) is a single escape.
 escapeSkip :: JSParser ()
-escapeSkip = parseChar '\\' *> (() <$ FP.anyChar)
+escapeSkip = parseChar '\\' *> (crlf FP.<|> (() <$ FP.anyChar))
+  where
+    crlf = parseChar '\r' *> FP.optional_ (parseChar '\n')
 
 -- =====================================================================
 -- Statement Termination

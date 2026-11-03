@@ -27,6 +27,7 @@ import Control.Monad (when)
 import Golden.Language.Javascript.Parser.GoldenTests
 import Integration.Language.Javascript.Parser.Minification
 import Integration.Language.Javascript.Parser.RoundTrip
+import Integration.Language.Javascript.Parser.CorpusRoundTrip
 import Properties.Language.Javascript.Parser.CoreProperties
 import Properties.Language.Javascript.Parser.Fuzzing
 import Properties.Language.Javascript.Parser.GeneratorsTest
@@ -157,6 +158,7 @@ testAll = do
   -- Integration Tests
   Integration.Language.Javascript.Parser.RoundTrip.testRoundTrip
   Integration.Language.Javascript.Parser.RoundTrip.testES6RoundTrip
+  Integration.Language.Javascript.Parser.CorpusRoundTrip.testCorpusRoundTrip
   Integration.Language.Javascript.Parser.AdvancedFeatures.testAdvancedJavaScriptFeatures
   Integration.Language.Javascript.Parser.Minification.testMinifyExpr
   Integration.Language.Javascript.Parser.Minification.testMinifyStmt

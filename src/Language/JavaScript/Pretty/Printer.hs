@@ -171,10 +171,10 @@ instance RenderJS JSExpression where
   (|>) pacc (JSAsyncArrowExpression async ps arrow body) = pacc |> async |> "async" |> ps |> arrow |> "=>" |> body
   (|>) pacc (JSAsyncGeneratorExpression async function star n lb x2s rb x3) = pacc |> async |> "async" |> function |> "function" |> star |> "*" |> n |> lb |> "(" |> x2s |> rb |> ")" |> x3
   (|>) pacc (JSGeneratorExpression annot s n lb x2s rb x3) = pacc |> annot |> "function" |> s |> "*" |> n |> lb |> "(" |> x2s |> rb |> ")" |> x3
-  (|>) pacc (JSMemberDot xs dot n) = pacc |> xs |> "." |> dot |> n
-  (|>) pacc (JSMemberPrivateDot xs dot hash name) = pacc |> xs |> "." |> dot |> hash |> "#" |> name
+  (|>) pacc (JSMemberDot xs dot n) = pacc |> xs |> dot |> "." |> n
+  (|>) pacc (JSMemberPrivateDot xs dot hash name) = pacc |> xs |> dot |> "." |> hash |> "#" |> name
   (|>) pacc (JSMemberExpression e lb a rb) = pacc |> e |> lb |> "(" |> a |> rb |> ")"
-  (|>) pacc (JSMemberNew a lb n rb s) = pacc |> a |> "new" |> lb |> "(" |> n |> rb |> ")" |> s
+  (|>) pacc (JSMemberNew a e lb xs rb) = pacc |> a |> "new" |> e |> lb |> "(" |> xs |> rb |> ")"
   (|>) pacc (JSMemberSquare xs als e ars) = pacc |> xs |> als |> "[" |> e |> ars |> "]"
   (|>) pacc (JSNewExpression n e) = pacc |> n |> "new" |> e
   (|>) pacc (JSObjectLiteral alb xs arb) = pacc |> alb |> "{" |> xs |> arb |> "}"
@@ -184,7 +184,7 @@ instance RenderJS JSExpression where
   (|>) pacc (JSYieldExpression y x) = pacc |> y |> "yield" |> x
   (|>) pacc (JSYieldFromExpression y s x) = pacc |> y |> "yield" |> s |> "*" |> x
   (|>) pacc (JSImportMeta i d) = pacc |> i |> "import" |> d |> ".meta"
-  (|>) pacc (JSImportCall i lb expr rb) = pacc |> i |> "import" |> lb |> expr |> rb
+  (|>) pacc (JSImportCall i lb expr rb) = pacc |> i |> "import" |> lb |> "(" |> expr |> rb |> ")"
   (|>) pacc (JSPrivateIdentifier a name) = pacc |> a |> "#" |> name
   (|>) pacc (JSSpreadExpression a e) = pacc |> a |> "..." |> e
   (|>) pacc (JSBigIntLiteral annot n) = pacc |> annot |> renderBigInt n
@@ -194,7 +194,7 @@ instance RenderJS JSExpression where
 
 instance RenderJS JSArrowParameterList where
   (|>) pacc (JSUnparenthesizedArrowParameter p) = pacc |> p
-  (|>) pacc (JSParenthesizedArrowParameterList lb ps rb) = pacc |> lb |> "(" |> ps |> ")" |> rb
+  (|>) pacc (JSParenthesizedArrowParameterList lb ps rb) = pacc |> lb |> "(" |> ps |> rb |> ")"
 
 instance RenderJS JSConciseBody where
   (|>) pacc (JSConciseFunctionBody block) = pacc |> block
@@ -344,16 +344,16 @@ instance RenderJS JSStatement where
   (|>) pacc (JSEmptyStatement a) = pacc |> a |> ";"
   (|>) pacc (JSFor af alb x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
   (|>) pacc (JSForIn af alb x1s i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> x1s |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForVar af alb v x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> "var" |> v |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
-  (|>) pacc (JSForVarIn af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> "var" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForLet af alb v x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> "let" |> v |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
-  (|>) pacc (JSForLetIn af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> "let" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForLetOf af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> "let" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForConst af alb v x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> "const" |> v |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
-  (|>) pacc (JSForConstIn af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> "const" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForConstOf af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> "const" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForVar af alb v x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> v |> "var" |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
+  (|>) pacc (JSForVarIn af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> v |> "var" |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForLet af alb v x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> v |> "let" |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
+  (|>) pacc (JSForLetIn af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> v |> "let" |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForLetOf af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> v |> "let" |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForConst af alb v x1s s1 x2s s2 x3s arb x4) = pacc |> af |> "for" |> alb |> "(" |> v |> "const" |> x1s |> s1 |> ";" |> x2s |> s2 |> ";" |> x3s |> arb |> ")" |> x4
+  (|>) pacc (JSForConstIn af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> v |> "const" |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForConstOf af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> v |> "const" |> x1 |> i |> x2 |> arb |> ")" |> x3
   (|>) pacc (JSForOf af alb x1s i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> x1s |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForVarOf af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> "var" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForVarOf af alb v x1 i x2 arb x3) = pacc |> af |> "for" |> alb |> "(" |> v |> "var" |> x1 |> i |> x2 |> arb |> ")" |> x3
   (|>) pacc (JSAsyncFunction aa af n alb x2s arb x3 s) = pacc |> aa |> "async" |> af |> "function" |> n |> alb |> "(" |> x2s |> arb |> ")" |> x3 |> s
   (|>) pacc (JSFunction af n alb x2s arb x3 s) = pacc |> af |> "function" |> n |> alb |> "(" |> x2s |> arb |> ")" |> x3 |> s
   (|>) pacc (JSGenerator af as n alb x2s arb x3 s) = pacc |> af |> "function" |> as |> "*" |> n |> alb |> "(" |> x2s |> arb |> ")" |> x3 |> s
@@ -374,9 +374,9 @@ instance RenderJS JSStatement where
   (|>) pacc (JSDebugger annot s) = pacc |> annot |> "debugger" |> s
   (|>) pacc (JSAsyncGenerator aa af as n alb x2s arb x3 s) = pacc |> aa |> "async" |> af |> "function" |> as |> "*" |> n |> alb |> "(" |> x2s |> arb |> ")" |> x3 |> s
   (|>) pacc (JSForAwaitOf af aw alb x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForAwaitVarOf af aw alb v x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> "var" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForAwaitLetOf af aw alb v x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> "let" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
-  (|>) pacc (JSForAwaitConstOf af aw alb v x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> "const" |> v |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForAwaitVarOf af aw alb v x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> v |> "var" |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForAwaitLetOf af aw alb v x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> v |> "let" |> x1 |> i |> x2 |> arb |> ")" |> x3
+  (|>) pacc (JSForAwaitConstOf af aw alb v x1 i x2 arb x3) = pacc |> af |> "for" |> aw |> "await" |> alb |> "(" |> v |> "const" |> x1 |> i |> x2 |> arb |> ")" |> x3
 
 instance RenderJS [JSStatement] where
   (|>) = foldl' (|>)
@@ -401,7 +401,7 @@ instance RenderJS JSObjectProperty where
 instance RenderJS JSMethodDefinition where
   (|>) pacc (JSMethodDefinition n alp ps arp b) = pacc |> n |> alp |> "(" |> ps |> arp |> ")" |> b
   (|>) pacc (JSGeneratorMethodDefinition s n alp ps arp b) = pacc |> s |> "*" |> n |> alp |> "(" |> ps |> arp |> ")" |> b
-  (|>) pacc (JSAsyncMethodDefinition s n alp ps arp b) = pacc |> s |> "async" |> " " |> n |> alp |> "(" |> ps |> arp |> ")" |> b
+  (|>) pacc (JSAsyncMethodDefinition s n alp ps arp b) = pacc |> s |> "async" |> bareSeparator n |> n |> alp |> "(" |> ps |> arp |> ")" |> b
   (|>) pacc (JSPropertyAccessor s n alp ps arp b) = pacc |> s |> n |> alp |> "(" |> ps |> arp |> ")" |> b
 
 instance RenderJS JSPropertyName where
@@ -409,6 +409,19 @@ instance RenderJS JSPropertyName where
   (|>) pacc (JSPropertyString a s) = pacc |> a |> s
   (|>) pacc (JSPropertyNumber a s) = pacc |> a |> s
   (|>) pacc (JSPropertyComputed lb x rb) = pacc |> lb |> "[" |> x |> rb |> "]"
+
+-- | The space a synthesised property name needs after a keyword
+-- (@async m@). A parsed name carries its own source whitespace in its
+-- annotation, so adding one there would double it (@async  m@).
+bareSeparator :: JSPropertyName -> String
+bareSeparator n = case propertyNameAnnot n of
+  JSNoAnnot -> " "
+  _ -> ""
+  where
+    propertyNameAnnot (JSPropertyIdent a _) = a
+    propertyNameAnnot (JSPropertyString a _) = a
+    propertyNameAnnot (JSPropertyNumber a _) = a
+    propertyNameAnnot (JSPropertyComputed a _ _) = a
 
 instance RenderJS JSAccessor where
   (|>) pacc (JSAccessorGet annot) = pacc |> annot |> "get"
@@ -457,7 +470,7 @@ instance RenderJS JSImportAttribute where
 
 instance RenderJS JSExportDeclaration where
   (|>) pacc (JSExportAllFrom star from semi) = pacc |> star |> from |> semi
-  (|>) pacc (JSExportAllAsFrom star as ident from semi) = pacc |> star |> as |> ident |> from |> semi
+  (|>) pacc (JSExportAllAsFrom star as ident from semi) = pacc |> star |> as |> "as" |> ident |> from |> semi
   (|>) pacc (JSExport x1 s) = pacc |> x1 |> s
   (|>) pacc (JSExportDefault ann stmt s) = pacc |> ann |> "default" |> " " |> stmt |> s
   (|>) pacc (JSExportLocals xs semi) = pacc |> xs |> semi

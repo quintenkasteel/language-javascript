@@ -215,19 +215,21 @@ regexBodySkip = goNormal
     goNormal = do
       c <- FP.anyChar
       handleNormal c
-    handleNormal '/' = pure ()
-    handleNormal '\\' = FP.anyChar *> goNormal
-    handleNormal '[' = goClass
-    handleNormal '\n' = FP.empty
-    handleNormal '\r' = FP.empty
-    handleNormal _ = goNormal
+    -- A regex body never contains a line terminator, not even escaped
+    -- (ECMAScript RegularExpressionNonTerminator).
+    handleNormal c
+      | c == '/' = pure ()
+      | c == '\\' = nonTerminator *> goNormal
+      | c == '[' = goClass
+      | isLineTerminator c = FP.empty
+      | otherwise = goNormal
     goClass = do
       c <- FP.anyChar
       handleClass c
-    handleClass ']' = goNormal
-    handleClass '\\' = FP.anyChar >>= handleClassEscape
-    handleClass '\n' = FP.empty
-    handleClass '\r' = FP.empty
-    handleClass _ = goClass
-    handleClassEscape ']' = goNormal
-    handleClassEscape _ = goClass
+    -- An escape inside a class (including @\\]@) never closes the class.
+    handleClass c
+      | c == ']' = goNormal
+      | c == '\\' = nonTerminator *> goClass
+      | isLineTerminator c = FP.empty
+      | otherwise = goClass
+    nonTerminator = FP.skipSatisfy (not . isLineTerminator)

@@ -551,8 +551,9 @@ dotAccessResult expr = do
       name <- rawIdentifier
       pure (JSMemberPrivateDot e (fpPosToAnnot p) (fpPosToAnnot hashPos) name, False)
     dotPublicAccess e p = do
+      propPos <- FP.getPos
       prop <- rawIdentifier
-      pure (JSMemberDot e (fpPosToAnnot p) (JSIdentifier (fpPosToAnnot p) prop), False)
+      pure (JSMemberDot e (fpPosToAnnot p) (JSIdentifier (fpPosToAnnot propPos) prop), False)
 
 -- | Parse bracket access: @obj[expr]@ (before any call).
 bracketAccessResult :: JSExpression -> JSParser (JSExpression, Bool)
@@ -620,8 +621,9 @@ callChainDot expr = do
       name <- rawIdentifier
       pure (JSMemberPrivateDot e (fpPosToAnnot p) (fpPosToAnnot hashPos) name)
     callDotPublic e p = do
+      propPos <- FP.getPos
       prop <- rawIdentifier
-      pure (JSCallExpressionDot e (fpPosToAnnot p) (JSIdentifier (fpPosToAnnot p) prop))
+      pure (JSCallExpressionDot e (fpPosToAnnot p) (JSIdentifier (fpPosToAnnot propPos) prop))
 
 -- | Parse bracket access after a call: @fn()[expr]@. Uses 'JSCallExpressionSquare'.
 callChainBracket :: JSExpression -> JSParser JSExpression
@@ -704,8 +706,9 @@ memberOnlyExpression = do
       parseChar '.'
       notFollowedBy '.'
       whitespace
+      propPos <- FP.getPos
       prop <- rawIdentifier
-      pure (JSMemberDot expr (fpPosToAnnot pos) (JSIdentifier (fpPosToAnnot pos) prop))
+      pure (JSMemberDot expr (fpPosToAnnot pos) (JSIdentifier (fpPosToAnnot propPos) prop))
     memberOnlyBracket expr = do
       pos <- FP.getPos
       parseChar '['
@@ -861,6 +864,7 @@ importExpression = importMeta FP.<|> importCall
     importCall = do
       pos <- FP.getPos
       keyword "import"
+      whitespace
       lp <- parseCharAnnot '('
       whitespace
       expr <- assignmentExpression
@@ -1198,9 +1202,8 @@ classElement = do
       parseChar '#'
       name <- rawIdentifier
       whitespace
-      initExpr <- FP.optional (parseCharAnnot '=' *> whitespace *> assignmentExpression)
-      expectSemiOrNewline
-      pure (JSPrivateField (fpPosToAnnot pos) name (fpPosToAnnot pos) initExpr defaultSemi)
+      (eq, initExpr, semi) <- fieldInitializer
+      pure (JSPrivateField (fpPosToAnnot pos) name eq initExpr semi)
     privateMethod = do
       pos <- FP.getPos
       parseChar '#'
@@ -1468,23 +1471,23 @@ variableDeclaration =
       pos <- FP.getPos
       keyword "var"
       whitespace
-      decls <- sepBy1 variableDeclarator (whitespace *> parseChar ',' *> whitespace)
+      decls <- sepByAnnot1 variableDeclarator
       semi <- expectStatementEnd
-      pure (JSVariable (fpPosToAnnot pos) (listToCommaList decls) semi)
+      pure (JSVariable (fpPosToAnnot pos) decls semi)
     letDecl = do
       pos <- FP.getPos
       keyword "let"
       whitespace
-      decls <- sepBy1 variableDeclarator (whitespace *> parseChar ',' *> whitespace)
+      decls <- sepByAnnot1 variableDeclarator
       semi <- expectStatementEnd
-      pure (JSLet (fpPosToAnnot pos) (listToCommaList decls) semi)
+      pure (JSLet (fpPosToAnnot pos) decls semi)
     constDecl = do
       pos <- FP.getPos
       keyword "const"
       whitespace
-      decls <- sepBy1 variableDeclarator (whitespace *> parseChar ',' *> whitespace)
+      decls <- sepByAnnot1 variableDeclarator
       semi <- expectStatementEnd
-      pure (JSConstant (fpPosToAnnot pos) (listToCommaList decls) semi)
+      pure (JSConstant (fpPosToAnnot pos) decls semi)
 
 -- | Parse single variable declarator: @name = initializer@
 -- Supports simple identifiers, array destructuring, and object destructuring.
@@ -1729,7 +1732,7 @@ forVar pos lp = do
   varPos <- FP.getPos
   keyword "var"
   whitespace
-  decls <- sepBy1 variableDeclarator (whitespace *> parseChar ',' *> whitespace)
+  decls <- sepByAnnot1 variableDeclarator
   whitespace
   s1 <- parseCharAnnot ';'
   whitespace
@@ -1744,7 +1747,7 @@ forVar pos lp = do
   body <- statement
   let testList = maybe JSLNil JSLOne test
       updateList = maybe JSLNil JSLOne update
-  pure (JSForVar (fpPosToAnnot pos) lp (fpPosToAnnot varPos) (listToCommaList decls) s1 testList s2 updateList rp body)
+  pure (JSForVar (fpPosToAnnot pos) lp (fpPosToAnnot varPos) decls s1 testList s2 updateList rp body)
 
 -- | For-var-in: @for (var decl in obj) body@
 forVarIn :: FP.Pos -> JSAnnot -> JSParser JSStatement
@@ -1786,7 +1789,7 @@ forLet pos lp = do
   letPos <- FP.getPos
   keyword "let"
   whitespace
-  decls <- sepBy1 variableDeclarator (whitespace *> parseChar ',' *> whitespace)
+  decls <- sepByAnnot1 variableDeclarator
   whitespace
   s1 <- parseCharAnnot ';'
   whitespace
@@ -1801,7 +1804,7 @@ forLet pos lp = do
   body <- statement
   let testList = maybe JSLNil JSLOne test
       updateList = maybe JSLNil JSLOne update
-  pure (JSForLet (fpPosToAnnot pos) lp (fpPosToAnnot letPos) (listToCommaList decls) s1 testList s2 updateList rp body)
+  pure (JSForLet (fpPosToAnnot pos) lp (fpPosToAnnot letPos) decls s1 testList s2 updateList rp body)
 
 -- | For-let-in: @for (let decl in obj) body@
 forLetIn :: FP.Pos -> JSAnnot -> JSParser JSStatement
@@ -1843,7 +1846,7 @@ forConst pos lp = do
   constPos <- FP.getPos
   keyword "const"
   whitespace
-  decls <- sepBy1 variableDeclarator (whitespace *> parseChar ',' *> whitespace)
+  decls <- sepByAnnot1 variableDeclarator
   whitespace
   s1 <- parseCharAnnot ';'
   whitespace
@@ -1858,7 +1861,7 @@ forConst pos lp = do
   body <- statement
   let testList = maybe JSLNil JSLOne test
       updateList = maybe JSLNil JSLOne update
-  pure (JSForConst (fpPosToAnnot pos) lp (fpPosToAnnot constPos) (listToCommaList decls) s1 testList s2 updateList rp body)
+  pure (JSForConst (fpPosToAnnot pos) lp (fpPosToAnnot constPos) decls s1 testList s2 updateList rp body)
 
 -- | For-const-in: @for (const decl in obj) body@
 forConstIn :: FP.Pos -> JSAnnot -> JSParser JSStatement
@@ -1896,9 +1899,7 @@ forConstOf pos lp = do
 
 -- | Parse for loop init expression.
 forInit :: JSParser (JSCommaList JSExpression)
-forInit = do
-  exprs <- sepBy assignmentExpression (whitespace *> parseChar ',' *> whitespace)
-  pure (listToCommaList exprs)
+forInit = sepByAnnot assignmentExpression
 
 -- | Parse switch statement: @switch (expr) { cases }@
 switchStatement :: JSParser JSStatement
@@ -2246,14 +2247,14 @@ importDecl =
     namedImport = do
       lb <- parseCharAnnot '{'
       whitespace
-      specs <- sepBy importSpec (whitespace *> parseChar ',' *> whitespace)
+      specs <- sepByAnnot importSpec
       whitespace
       rb <- parseCharAnnot '}'
       whitespace
       from <- fromClause
       attrs <- importAttributes
       semi <- expectStatementEnd
-      let named = JSImportsNamed lb (listToCommaList specs) rb
+      let named = JSImportsNamed lb specs rb
       pure (JSImportDeclaration (JSImportClauseNamed named) from attrs semi)
 
     namespaceImport = do
@@ -2306,10 +2307,10 @@ importDecl =
     namedImportsPart = do
       lb <- parseCharAnnot '{'
       whitespace
-      specs <- sepBy importSpec (whitespace *> parseChar ',' *> whitespace)
+      specs <- sepByAnnot importSpec
       whitespace
       rb <- parseCharAnnot '}'
-      pure (JSImportsNamed lb (listToCommaList specs) rb)
+      pure (JSImportsNamed lb specs rb)
 
 -- | Parse import specifier: @name@ or @name as alias@
 importSpec :: JSParser JSImportSpecifier

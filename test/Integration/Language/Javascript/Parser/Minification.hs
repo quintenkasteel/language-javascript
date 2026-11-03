@@ -221,6 +221,11 @@ testMinifyStmt = describe "Minify statements:" $ do
     minifyStmt " for ( const x of 5 ) { foo ( x ); y ++ ; } ;" `shouldBe` "for(const x of 5){foo(x);y++}"
     minifyStmt " for ( x of 5 ) { foo ( x++ ); y ++ ; } ;" `shouldBe` "for(x of 5){foo(x++);y++}"
     minifyStmt " for ( var x of 5 ) { foo ( x++ ); y ++ ; } ;" `shouldBe` "for(var x of 5){foo(x++);y++}"
+    minifyStmt " for ( var x = 0 , y = 1 ; ; ) { } " `shouldBe` "for(var x=0,y=1;;){}"
+  it "for await" $
+    minifyProg " async function f ( ) { for await ( const x of y ) { } } " `shouldBe` "async function f(){for await(const x of y){}}"
+  it "dynamic import" $
+    minifyExpr " import ( 'mod' ) " `shouldBe` "import('mod')"
   it "labelled" $ do
     minifyStmt " start : while ( true ) { if ( i ++ < 3 ) continue start ; break ; } ; " `shouldBe` "start:while(true){if(i++<3)continue start;break}"
     minifyStmt " { k ++ ; start : while ( true ) { if ( i ++ < 3 ) continue start ; break ; } ; } ; " `shouldBe` "{k++;start:while(true){if(i++<3)continue start;break}}"
@@ -312,6 +317,25 @@ testMinifyProg = describe "Minify programs:" $ do
     minifyProg " var h = 1 ; const i = 2 ;" `shouldBe` "var h=1;const i=2"
   it "try/catch/finally" $
     minifyProg " try { } catch (a) {} finally {} ; try { } catch ( b ) { } ; " `shouldBe` "try{}catch(a){}finally{}try{}catch(b){}"
+  -- Regression: an optimized Canopy bundle once rendered the virtual-dom
+  -- kernel as @varkids=@ (ReferenceError under node). The compiler minifies
+  -- each runtime definition, renders it, then re-parses the concatenated
+  -- text as a module and renders it again ('stripDebugBranchesBS'), so the
+  -- space after a declaration keyword must survive both passes, including
+  -- when comments sit next to the keyword or the commas.
+  it "declaration keyword spacing survives minify and re-parse" $
+    forM_
+      [ ("function f(kidList){for (var kids = []; kidList.b; kidList = kidList.b) // WHILE_CONS\n{ kids.push(kidList.a); }}", "function f(kidList){for(var kids=[];kidList.b;kidList=kidList.b)kids.push(kidList.a)}")
+      , ("for (var kids = [], descendantsCount = 0; a; a = a.b) {}", "for(var kids=[],descendantsCount=0;a;a=a.b){}")
+      , ("for (let kids = [] /*c*/ , n = 0;;) break;", "for(let kids=[],n=0;;)break")
+      , ("for (const kid of kids) {}", "for(const kid of kids){}")
+      , ("for (var k in o) {}", "for(var k in o){}")
+      , ("var /*c*/ kids = vNode.__kids /*d*/ , tNodeKids = 1;", "var kids=vNode.__kids,tNodeKids=1")
+      , ("let\nkids = 1; const // c\n kid = 2;", "let kids=1;const kid=2")
+      , ("function g(){ return /\"/.test(kids) } var kids = 1;", "function g(){return/\"/.test(kids)};var kids=1")
+      ] $ \(src, expected) -> do
+        minifyProg src `shouldBe` expected
+        reparseModule expected `shouldBe` expected
 
 testMinifyModule :: Spec
 testMinifyModule = describe "Minify modules:" $ do
@@ -350,6 +374,11 @@ minifyProg = minifyWith parseProgram
 
 minifyModule :: String -> String
 minifyModule = minifyWith parseModule
+
+-- | Parse as a module and render unchanged (what the Canopy compiler does
+-- to already-minified runtime code).
+reparseModule :: String -> String
+reparseModule str = either id renderToString (parseModule str "src")
 
 minifyWith :: (String -> String -> Either String AST.JSAST) -> String -> String
 minifyWith p str = either id (renderToString . minifyJS) (p str "src")

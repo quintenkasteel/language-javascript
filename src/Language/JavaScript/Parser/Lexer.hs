@@ -337,6 +337,12 @@ isKeyword bs = Set.member bs keywordSet
 
 -- | Set of all JavaScript keywords for efficient lookup.
 -- Top-level CAF ensures the Set is built once.
+--
+-- @async@ is deliberately absent: it is a contextual keyword only, and an
+-- ordinary identifier everywhere else (@var async@, @f(async)@,
+-- @async ? a : b@ all occur in real code, e.g. typescript.js). The async
+-- function / arrow / method forms match it with 'keyword' before the
+-- identifier alternatives are tried.
 keywordSet :: Set ByteString
 keywordSet = Set.fromList
   [ "break", "case", "catch", "class", "const", "continue"
@@ -347,7 +353,7 @@ keywordSet = Set.fromList
   , "typeof", "var", "void", "while", "with"
   , "let", "static", "enum", "implements", "package"
   , "protected", "interface", "private", "public"
-  , "await", "async"
+  , "await"
   ]
 
 -- ---------------------------------------------------------------------

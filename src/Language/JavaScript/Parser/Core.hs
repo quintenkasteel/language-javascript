@@ -1,5 +1,6 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE ScopedTypeVariables #-}
 {-# OPTIONS_GHC -O2 #-}
 
 -- | Main parser interface for JavaScript using flatparse.
@@ -79,6 +80,7 @@ where
 
 import Control.DeepSeq (NFData, rnf)
 import Data.ByteString (ByteString)
+import Data.Data (Data, cast, gmapQ)
 import qualified Data.ByteString as BS
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
@@ -94,7 +96,7 @@ import Language.JavaScript.Parser.SrcLocation (TokenPosn(TokenPn))
 import Language.JavaScript.Parser.Token (CommentAnnotation(..))
 
 -- Comment scanner for two-pass comment restoration
-import Language.JavaScript.Parser.CommentScanner (CommentEntry(..), scanComments)
+import Language.JavaScript.Parser.CommentScanner (CommentEntry(..), scanCommentsGuided)
 
 import Language.JavaScript.Parser.Grammar (expression, statementList, moduleItemList)
 import qualified Language.JavaScript.Parser.Lexer as Lexer
@@ -338,12 +340,14 @@ offsetToLineCol lineStarts offset = (line, col)
 --      (remaining bytes -> line:col) and attaches comments.
 --
 -- @since 0.8.0.0
-postProcessAST :: HasAnnot a => ByteString -> a -> a
+postProcessAST :: (HasAnnot a, Data a) => ByteString -> a -> a
 postProcessAST input ast = mapAnnot fixAndAttach ast
   where
     inputLen = BS.length input
     lineStarts = buildLineStarts input
-    entries = scanComments input
+    -- The token offsets double as the scanner's regex-vs-division oracle;
+    -- the regex offsets (lazy, almost never forced) settle the rest.
+    entries = scanCommentsGuided offsetSet (regexOffsets inputLen ast) input
     offsetSet = IntSet.fromList (foldAnnot getRawOffset ast)
     commentMap = buildCommentMap entries offsetSet
     getRawOffset (JSAnnot (TokenPn rawRem 0 0) _)
@@ -356,6 +360,20 @@ postProcessAST input ast = mapAnnot fixAndAttach ast
               comments = IntMap.findWithDefault [] offset commentMap
           in JSAnnot (TokenPn offset line col) comments
     fixAndAttach annot = annot
+
+-- | Start offsets of the regex literals in a freshly parsed AST (positions
+-- still in remaining-bytes form). A generic traversal, so only computed when
+-- the comment scanner meets a @/@ that token offsets alone cannot classify.
+regexOffsets :: Data a => Int -> a -> IntSet.IntSet
+regexOffsets inputLen = IntSet.fromList . go
+  where
+    go :: Data d => d -> [Int]
+    go d = case cast d of
+      Just (JSRegEx (JSAnnot (TokenPn rawRem 0 0) _) _) -> [inputLen - rawRem]
+      Just (_ :: JSExpression) -> descend d
+      Nothing -> maybe (descend d) (const []) (cast d :: Maybe ByteString)
+    descend :: Data d => d -> [Int]
+    descend = concat . gmapQ go
 
 -- | Fix all positions in a parsed AST without comment reattachment.
 -- Used for parsing individual statements where comments are not needed.
@@ -435,26 +453,30 @@ skipHashbang =
         else skipToNewline
 
 -- | Parse complete JavaScript program consuming all input.
--- Captures trailing position for comment reattachment.
+--
+-- The trailing annotation sits at end of input, after the trailing
+-- whitespace and comments, so that those attach to it and re-render exactly
+-- (anchored before them, the printer would pad back out to the column of the
+-- last token after a trailing newline).
 program :: JSParser JSAST
 program = do
   skipHashbang
   Lexer.whitespace
   statements <- statementList
-  trailPos <- FP.getPos
   Lexer.whitespace
+  trailPos <- FP.getPos
   FP.eof
   pure (JSAstProgram statements (JSAnnot (TokenPn (FP.unPos trailPos) 0 0) []))
 
 -- | Parse complete JavaScript module consuming all input.
--- Captures trailing position for comment reattachment.
+-- The trailing annotation sits at end of input (see 'program').
 moduleProgram :: JSParser JSAST
 moduleProgram = do
   skipHashbang
   Lexer.whitespace
   items <- moduleItemList
-  trailPos <- FP.getPos
   Lexer.whitespace
+  trailPos <- FP.getPos
   FP.eof
   pure (JSAstModule items (JSAnnot (TokenPn (FP.unPos trailPos) 0 0) []))
 

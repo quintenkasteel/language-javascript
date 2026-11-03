@@ -45,9 +45,13 @@ testExpressionParser = describe "Parse expressions:" $ do
     case testExpr "/a[/]b/" of
       Right (JSAstExpression (JSRegEx _ "/a[/]b/") _) -> pure ()
       result -> expectationFailure ("Expected regex /a[/]b/, got: " ++ show result)
+    -- An escaped ']' does not close a character class (as in node / V8).
+    case testExpr "/[/\\]]/" of
+      Right (JSAstExpression (JSRegEx _ "/[/\\]]/") _) -> pure ()
+      result -> expectationFailure ("Expected regex /[/\\]]/, got: " ++ show result)
     case testExpr "/[/\\]/" of
-      Right (JSAstExpression (JSRegEx _ "/[/\\]/") _) -> pure ()
-      result -> expectationFailure ("Expected regex /[/\\]/, got: " ++ show result)
+      Left _ -> pure ()
+      result -> expectationFailure ("Expected /[/\\]/ (unterminated class) to be rejected, got: " ++ show result)
     case testExpr "/(\\/|\\)/" of
       Right (JSAstExpression (JSRegEx _ "/(\\/|\\)/") _) -> pure ()
       result -> expectationFailure ("Expected regex /(\\/|\\)/, got: " ++ show result)

@@ -1,5 +1,45 @@
 # ChangeLog for `language-javascript`
 
+## 0.8.0.1 -- Unreleased
+
+### 🐛 Comment / whitespace preservation
++ **Regex literals no longer desynchronise the comment scanner**: a quote, `//` or
+  `/*` inside a regex literal (e.g. `/^["']|["']$/g`) was taken for a string or
+  comment, dropping every later whitespace / comment annotation (rendered as
+  `varw=v`). The scanner is now *parser-guided*: it receives the parser's token
+  offsets and uses them to tell a regex literal from division exactly
+  (`scanCommentsWithTokens`). A whitespace-only regex directly followed by `/`
+  or `*` (`if (c) / /*2` versus `x = {} / /*c*/ 2`) is decided by whether a
+  token starts right after it; a regex immediately followed by a comment
+  (`if (c) / ///c` versus `a / ///c`) is decided by the regex literals in the
+  parse (`scanCommentsGuided`, computed lazily). The previous-token heuristic
+  is only used by the unguided `scanComments`. Strings and
+  regexes never extend past a line end, Unicode whitespace (NBSP, BOM, LS, PS)
+  and LS/PS-terminated line comments are recognised. The scan is linear: a
+  would-be regex after a `/` is only measured up to the next token (a long line
+  of divisions with an unclosed `[` used to take quadratic time).
++ Regex lexer: an escaped `]` no longer closes a character class and a regex body
+  may not contain a line terminator (also not escaped), as in ECMAScript.
++ String literals accept a CRLF line continuation (`\` CR LF).
++ Trailing whitespace / comments at end of input re-render exactly (the trailing
+  annotation is anchored at end of input).
++ Printer / parser annotation fixes found by the corpus round trip: whitespace
+  before `.` in member access (`a\n  .b`), before `)` of `new F(...)`, before
+  `)` of a parenthesised arrow parameter list and before `var`/`let`/`const` in
+  `for (...)` heads is kept in place; `export * as ns from` no longer loses `as`;
+  private class fields keep their `;` and `=` position; commas in
+  `var`/`let`/`const` declarations, `for (...;` initialisers and named imports
+  keep their annotation, so a comment before a comma stays before it.
++ `async` is a contextual keyword only: it parses as an ordinary identifier
+  (`var async`, `f(async)`, `async ? a : b`), which typescript.js needs.
+  `import()` re-renders as a call, the minifier keeps `for await` and `async m()`
+  no longer gains a second space.
+
+### 🧪 Tests
++ Lexical edge-case round trips (plain and detached) and a corpus round trip
+  (`test/fixtures/roundtrip-corpus`, extendable with `LJS_CORPUS` and
+  `LJS_NODE_CHECK=1`; see `scripts/corpus-roundtrip.sh`).
+
 ## 0.8.0.0 -- 2025-09-26
 
 ### ✨ New Features
