@@ -1650,6 +1650,7 @@ validateObjectLiteral ctx props =
     extractPropertyName prop = case prop of
       JSPropertyNameandValue propName _ _ -> getPropertyNameText propName
       JSPropertyIdentRef _ ident -> Text.decodeUtf8 ( ident)
+      JSPropertyIdentInit _ ident _ _ -> Text.decodeUtf8 ident
       JSObjectMethod method -> getMethodNameText method
       JSObjectSpread _ _ -> Text.empty -- Spread properties don't have names
     getPropertyNameText :: JSPropertyName -> Text
@@ -1672,6 +1673,7 @@ validateObjectProperty ctx prop = case prop of
   JSPropertyNameandValue propName _ values ->
     validatePropertyName ctx propName ++ concatMap (validateExpression ctx) values
   JSPropertyIdentRef _ _ident -> []
+  JSPropertyIdentInit _ _ident _ defaultExpr -> validateExpression ctx defaultExpr
   JSObjectMethod method -> validateMethodDefinition ctx method
   JSObjectSpread _ expr -> validateExpression ctx expr
 
@@ -2009,6 +2011,7 @@ validateDestructuringObject expr = case expr of
     validateDestructuringProperty prop = case prop of
       JSPropertyNameandValue _ _ values -> concatMap validateDestructuringPattern values
       JSPropertyIdentRef _ _ -> []
+      JSPropertyIdentInit _ _ _ _ -> []
       JSObjectMethod _ -> [InvalidDestructuringTarget (JSLiteral (JSAnnot (TokenPn 0 0 0) []) "method") (TokenPn 0 0 0)]
       JSObjectSpread _ spreadExpr -> validateDestructuringPattern spreadExpr
 

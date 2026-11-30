@@ -655,6 +655,8 @@ declareFromObjectProperty (JSPropertyNameandValue _ _ exprs) =
   traverse_ declareFromExpression exprs
 declareFromObjectProperty (JSPropertyIdentRef _ name) =
   declareIdentifier (JSIdentName JSNoAnnot name)
+declareFromObjectProperty (JSPropertyIdentInit _ name _ _) =
+  declareIdentifier (JSIdentName JSNoAnnot name)
 declareFromObjectProperty (JSObjectSpread _ expr) =
   declareFromExpression expr
 declareFromObjectProperty (JSObjectMethod _) = pure ()
@@ -782,7 +784,12 @@ analyzeObjectProperty prop = case prop of
   JSPropertyIdentRef _ name ->
     -- ES6 shorthand {prop} is equivalent to {prop: prop}, so mark the identifier as used
     markIdentifierUsed (Text.decodeUtf8 name)
-  
+
+  JSPropertyIdentInit _ name _ defaultExpr -> do
+    -- {prop = d} binds prop (a pattern); the default is evaluated
+    markIdentifierUsed (Text.decodeUtf8 name)
+    analyzeExpression defaultExpr
+
   JSObjectMethod method -> analyzeMethodDefinition method
   
   JSObjectSpread _ expr -> analyzeExpression expr

@@ -1090,6 +1090,7 @@ objectPropertyContainsIdentifier identifier prop = case prop of
     propertyNameContainsIdentifier identifier propName ||
     any (expressionContainsIdentifier identifier) values
   JSPropertyIdentRef _ name -> name == identifier
+  JSPropertyIdentInit _ name _ defaultExpr -> name == identifier || expressionContainsIdentifier identifier defaultExpr
   JSObjectMethod (JSMethodDefinition propName _ params _ body) ->
     propertyNameContainsIdentifier identifier propName ||
     any (expressionContainsIdentifier identifier) (fromCommaList params) ||

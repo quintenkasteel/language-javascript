@@ -306,6 +306,7 @@ objectPropertyContainsIdentifier :: ByteString -> JSObjectProperty -> Bool
 objectPropertyContainsIdentifier identifier prop = case prop of
   JSPropertyNameandValue _ _ values -> any (expressionContainsIdentifier identifier) values
   JSPropertyIdentRef _ name -> name == identifier
+  JSPropertyIdentInit _ name _ defaultExpr -> name == identifier || expressionContainsIdentifier identifier defaultExpr
   JSObjectMethod (JSMethodDefinition _ _ params _ body) ->
     any (expressionContainsIdentifier identifier) (fromCommaList params) ||
     blockContainsIdentifier identifier body

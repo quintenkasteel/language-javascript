@@ -1057,6 +1057,7 @@ objectProperty =
   accessorProp FP.<|>
   computedProp FP.<|>
   keyValueProp FP.<|>
+  shorthandInitProp FP.<|>
   shorthandProp
 
 -- | Parse spread property: @...expr@
@@ -1154,6 +1155,23 @@ keyValueProp = do
   whitespace
   value <- assignmentExpression
   pure (JSPropertyNameandValue name colonA [value])
+
+-- | Parse shorthand property with a default: @x = 1@ (ES2015
+-- @CoverInitializedName@, as in @const { x = 1 } = o@).
+--
+-- The @=@ must not start @==@ or @===@ (@{ x == y }@ is no property),
+-- and @=>@ cannot follow a property name.
+shorthandInitProp :: JSParser JSObjectProperty
+shorthandInitProp = do
+  pos <- FP.getPos
+  name <- rawIdentifier
+  whitespace
+  eqA <- parseCharAnnot '='
+  notFollowedBy '='
+  notFollowedBy '>'
+  whitespace
+  value <- assignmentExpression
+  pure (JSPropertyIdentInit (fpPosToAnnot pos) name eqA value)
 
 -- | Parse shorthand property: @x@ (equivalent to @x: x@)
 shorthandProp :: JSParser JSObjectProperty

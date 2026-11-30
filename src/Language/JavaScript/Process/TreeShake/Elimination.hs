@@ -1002,6 +1002,7 @@ hasObjectPropertySideEffects :: JSObjectProperty -> Bool
 hasObjectPropertySideEffects prop = case prop of
   JSPropertyNameandValue _name _ exprs -> any hasInitializerSideEffects exprs
   JSPropertyIdentRef {} -> False  -- Shorthand properties are pure
+  JSPropertyIdentInit _ _ _ defaultExpr -> hasInitializerSideEffects defaultExpr  -- The default may run
   JSObjectMethod {} -> True  -- Methods could have side effects
   JSObjectSpread _ spreadExpr -> hasInitializerSideEffects spreadExpr  -- Spread depends on expression
 

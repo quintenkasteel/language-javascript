@@ -1,6 +1,22 @@
 # ChangeLog for `language-javascript`
 
-## 0.8.0.1 -- Unreleased
+## 0.9.0.0 -- Unreleased
+
+### ✨ Shorthand properties with defaults (`CoverInitializedName`)
++ **`const { a = D } = o` parses**: a shorthand property with a default value
+  (ES2015 `CoverInitializedName`) was a parse error, in every destructuring
+  position (declarations, parameters, arrow parameters, assignment targets,
+  `for`-`of` heads, `catch` parameters, nested patterns). It is the new
+  `JSObjectProperty` constructor `JSPropertyIdentInit annot name eqAnnot default`.
+  `a == b` / `a === b` / `a => b` are never taken for one.
++ The printer round-trips it (comments included), the minifier prints
+  `{a=D}`, the formatted printer `{ a = D }`; the validator accepts it as a
+  destructuring property and validates its default; tree-shaking declares the
+  name and analyses the default (whose side effects count).
++ **API**: `JSObjectProperty` has a new constructor, so exhaustive matches on it
+  need a case (hence the major version).
+
+## 0.8.0.1
 
 ### 🐛 Comment / whitespace preservation
 + **Regex literals no longer desynchronise the comment scanner**: a quote, `//` or

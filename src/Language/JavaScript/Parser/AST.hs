@@ -1258,6 +1258,20 @@ data JSObjectProperty
     --
     -- JavaScript: @x@ (in @{ x }@, equivalent to @{ x: x }@)
     JSPropertyIdentRef !JSAnnot !ByteString
+  | -- | A shorthand property with a default value (ES2015
+    -- @CoverInitializedName@).
+    --
+    -- Fields: identifier annotation, identifier name, @=@ annotation,
+    -- default value expression.
+    --
+    -- Only valid where the object is reinterpreted as a destructuring
+    -- pattern (declarations, parameters, assignment targets, loop heads):
+    -- the property binds @x@ to the matching property, or to the default
+    -- when it is @undefined@.
+    --
+    -- JavaScript: @x = 1@ (in @const { x = 1 } = o@, equivalent to
+    -- @{ x: x = 1 }@)
+    JSPropertyIdentInit !JSAnnot !ByteString !JSAnnot !JSExpression
   | -- | A method definition within an object literal.
     --
     -- JavaScript: @method() {}@ (in @{ method() {} }@)
@@ -1736,10 +1750,12 @@ instance HasAnnot JSPropertyName where
 instance HasAnnot JSObjectProperty where
   mapAnnot f (JSPropertyNameandValue n a es) = JSPropertyNameandValue (mapAnnot f n) (f a) (map (mapAnnot f) es)
   mapAnnot f (JSPropertyIdentRef a s) = JSPropertyIdentRef (f a) s
+  mapAnnot f (JSPropertyIdentInit a s ea e) = JSPropertyIdentInit (f a) s (f ea) (mapAnnot f e)
   mapAnnot f (JSObjectMethod m) = JSObjectMethod (mapAnnot f m)
   mapAnnot f (JSObjectSpread a e) = JSObjectSpread (f a) (mapAnnot f e)
   foldAnnotDL f (JSPropertyNameandValue n a es) rest = foldAnnotDL f n (f a ++ foldr (foldAnnotDL f) rest es)
   foldAnnotDL f (JSPropertyIdentRef a _) rest = f a ++ rest
+  foldAnnotDL f (JSPropertyIdentInit a _ ea e) rest = f a ++ f ea ++ foldAnnotDL f e rest
   foldAnnotDL f (JSObjectMethod m) rest = foldAnnotDL f m rest
   foldAnnotDL f (JSObjectSpread a e) rest = f a ++ foldAnnotDL f e rest
 
@@ -2255,6 +2271,7 @@ instance ShowStripped JSIdent where
 instance ShowStripped JSObjectProperty where
   ss (JSPropertyNameandValue x1 _colon x2s) = "JSPropertyNameandValue (" <> ss x1 <> ") " <> ss x2s
   ss (JSPropertyIdentRef _ s) = "JSPropertyIdentRef " <> singleQuote (bsToStr s)
+  ss (JSPropertyIdentInit _ s _ e) = "JSPropertyIdentInit " <> singleQuote (bsToStr s) <> " (" <> ss e <> ")"
   ss (JSObjectMethod m) = ss m
   ss (JSObjectSpread _ expr) = "JSObjectSpread (" <> ss expr <> ")"
 

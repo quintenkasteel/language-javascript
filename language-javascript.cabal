@@ -1,6 +1,6 @@
 Cabal-version:   2.4
 Name:                language-javascript
-Version:             0.8.0.1
+Version:             0.9.0.0
 Synopsis:            Parser for JavaScript
 Description:         High-performance JavaScript parser built on FlatParse. Parses JavaScript into an Abstract Syntax Tree (AST) with support for ES2022+ features.
                      .
@@ -121,6 +121,7 @@ Test-Suite testsuite
                     -- Unit Tests - Parser
                     Unit.Language.Javascript.Parser.Parser.Expressions
                     Unit.Language.Javascript.Parser.Parser.Statements
+                    Unit.Language.Javascript.Parser.Parser.CoverInitializedName
                     Unit.Language.Javascript.Parser.Parser.Programs
                     Unit.Language.Javascript.Parser.Parser.Modules
                     Unit.Language.Javascript.Parser.Parser.ExportStar

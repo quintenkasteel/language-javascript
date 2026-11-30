@@ -448,6 +448,7 @@ instance MinifyJS JSBlock where
 instance MinifyJS JSObjectProperty where
   fix a (JSPropertyNameandValue n _ vs) = JSPropertyNameandValue (fix a n) emptyAnnot (fmap fixEmpty vs)
   fix a (JSPropertyIdentRef _ s) = JSPropertyIdentRef a s
+  fix a (JSPropertyIdentInit _ s _ e) = JSPropertyIdentInit a s emptyAnnot (fixEmpty e)
   fix a (JSObjectMethod m) = JSObjectMethod (fix a m)
   fix a (JSObjectSpread _ expr) = JSObjectSpread a (fix emptyAnnot expr)
 

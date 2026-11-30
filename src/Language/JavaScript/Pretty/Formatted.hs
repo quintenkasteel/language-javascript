@@ -735,6 +735,7 @@ fmtObjProp :: JSObjectProperty -> Builder
 fmtObjProp (JSPropertyNameandValue name _ vals) =
   fmtPropName name <> fromByteString ": " <> mconcat (intersperse (fromByteString ", ") (map fmtExprRaw vals))
 fmtObjProp (JSPropertyIdentRef _ name) = fromByteString name
+fmtObjProp (JSPropertyIdentInit _ name _ e) = fromByteString name <> fromByteString " = " <> fmtExprRaw e
 fmtObjProp (JSObjectMethod m) = fmtMethodDef m
 fmtObjProp (JSObjectSpread _ e) = fromByteString "..." <> fmtExprRaw e
 

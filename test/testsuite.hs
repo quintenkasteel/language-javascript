@@ -53,6 +53,7 @@ import Unit.Language.Javascript.Parser.Parser.Literals
 import Unit.Language.Javascript.Parser.Parser.Modules
 import Unit.Language.Javascript.Parser.Parser.Programs
 import Unit.Language.Javascript.Parser.Parser.Statements
+import Unit.Language.Javascript.Parser.Parser.CoverInitializedName
 import Unit.Language.Javascript.Parser.Flatparse.StatementTest
 import Unit.Language.Javascript.Parser.Pretty.JSONTest
 import Unit.Language.Javascript.Parser.Pretty.SExprTest
@@ -100,6 +101,7 @@ testAll = do
   -- Unit Tests - Parser
   Unit.Language.Javascript.Parser.Parser.Expressions.testExpressionParser
   Unit.Language.Javascript.Parser.Parser.Statements.testStatementParser
+  Unit.Language.Javascript.Parser.Parser.CoverInitializedName.testCoverInitializedName
   Unit.Language.Javascript.Parser.Parser.Programs.testProgramParser
   Unit.Language.Javascript.Parser.Parser.Modules.testModuleParser
   Unit.Language.Javascript.Parser.Parser.ExportStar.testExportStar

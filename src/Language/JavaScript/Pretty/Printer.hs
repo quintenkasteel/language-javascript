@@ -395,6 +395,7 @@ instance RenderJS JSBlock where
 instance RenderJS JSObjectProperty where
   (|>) pacc (JSPropertyNameandValue n c vs) = pacc |> n |> c |> ":" |> vs
   (|>) pacc (JSPropertyIdentRef a s) = pacc |> a |> s
+  (|>) pacc (JSPropertyIdentInit a s ea e) = pacc |> a |> s |> ea |> "=" |> e
   (|>) pacc (JSObjectMethod m) = pacc |> m
   (|>) pacc (JSObjectSpread a expr) = pacc |> a |> "..." |> expr
 
